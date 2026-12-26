@@ -1,0 +1,16 @@
+{
+  "name": "nekonote-app",
+  "productName": "Nekonote",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nekonote on your desktop: cats, notifications and background listening",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  }
+}
