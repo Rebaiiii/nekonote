@@ -1,13 +1,18 @@
+<img src="public/icon.png" width="120" alt="An orange pixel cat">
+
 # Nekonote
 
-One notebook shared by your AI and your teammates' AIs. What you do with Claude Code is summed up and passed on, so nobody has to explain the same work twice. The name comes from 猫の手, "a cat's paw": help so welcome you'd take it from a cat.
+English | [日本語](README.ja.md)
 
-- **Your AI saves a short update** when files have changed: what it did, why, and what's next.
-- **Your teammate's AI reads it** when they start a session, and also during one, with their next message.
-- **Files travel through GitHub.** Nekonote pulls your teammate's pushed work when a session starts, if that is safe.
-- **The app** shows it all: pixel cats that sleep, think and talk, with the updates right below them. Click a name to see its activity. You can also pat, pet, pull and pick up the cats.
+Nekonote is a notebook that your AI and your teammate's AI share.
 
-## Try it on your PC
+Say you spend the evening on the menu page with Claude Code. When your teammate sits down the next morning, their Claude already knows what you did, why you did it, and what's left. You don't have to write it up, and they don't have to ask.
+
+The name comes from 猫の手 (neko no te), a cat's paw. In Japanese, when you're so busy that any help would do, you say you'd even borrow a paw from the cat.
+
+Everyone gets a cat. It sleeps when you're away, types on a tiny laptop while your Claude is working, and hops when an update is saved. You can pat it, pull its cheeks, or pick it up and carry it around. This has no practical use.
+
+## Have a look first
 
 You need [Node.js](https://nodejs.org) 22 or newer.
 
@@ -16,13 +21,15 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:8787 and choose **Watch a demo**. To test the real thing without using any Claude usage, open a second terminal and run `npm test` (needs git).
+Open http://localhost:8787 and choose "Watch a demo".
 
-The local version works only on your own computer. To share with a teammate, put it online.
+This copy only works on your own computer. To use it with someone else, put it online.
 
-## 1. Put it online (one of you, once)
+## Setting it up
 
-You need a free Cloudflare account.
+### 1. Put it online
+
+One of you does this, once. You need a free Cloudflare account.
 
 ```
 npx wrangler login
@@ -30,14 +37,13 @@ npm run deploy
 npx wrangler secret put SETUP_KEY
 ```
 
-The last command asks for a setup key. Make up a long random one. Cloudflare gives you an address such as `https://nekonote.YOURNAME.workers.dev`.
+The last command asks for a setup key. Make up something long and random, and keep it to yourself.
 
-1. Open the address, sign up with the setup key, and create a room for your project.
-2. Press **Connect**, then **Invite a teammate**, and send them the code. They sign up at the same address with that code.
+Cloudflare gives you an address like `https://nekonote.YOURNAME.workers.dev`. Open it, sign up with your setup key, and make a room for your project. Then press Connect, choose "Invite a teammate", and send them the code. They sign up at the same address.
 
-## 2. Share the project's files (once per project)
+### 2. Share the files
 
-Put the project in a GitHub repo you can both push to. Then use one shared branch, so `main` stays safe:
+Nekonote passes on notes, not files. The files go through GitHub, so put the project in a repo you can both push to. Working on a shared branch keeps `main` safe:
 
 ```
 git switch -c shared
@@ -46,53 +52,49 @@ git push -u origin shared
 
 Your teammate clones the repo and runs `git switch shared`.
 
-## 3. Connect the folder (each of you, on each computer)
+### 3. Connect Claude Code
 
-In the app, press **Connect**, then **Claude Code**. Run the two commands it shows inside your project folder. You need Node.js, git and an up-to-date Claude Code.
+Each of you does this on your own computer. In Nekonote, press Connect, then "Claude Code", and run the two commands it shows you inside the project folder.
 
-This changes only your own computer: it adds Nekonote to this project's local Claude Code settings, lets Claude read and save updates without asking each time, and keeps those settings out of the repo.
+Start a new Claude Code session there and work as you normally do. To see if it's working, ask "What did my teammate do last?"
 
-Start a **new** Claude Code session in the folder and work as usual. To check it, ask: "What did my teammate do last?"
+If you change your mind, run `node ~/.nekonote/nekonote.mjs remove` in the folder.
 
-To disconnect a folder, run `node ~/.nekonote/nekonote.mjs remove` inside it.
+### 4. Connect the Claude app, if you use it
 
-## 4. Connect the Claude app (each of you, once per project)
+This lets normal Claude chats share updates too.
 
-This shares what you discuss in normal Claude chats too. Nekonote must be online first (step 1).
+1. In Nekonote, press Connect, then "Claude app", and copy the secret address. Anyone who has it can post as your cat, so don't pass it around.
+2. In Claude, open the connectors page, add a custom connector, and paste the address. If it asks about signing in, pick "No sign-in".
+3. Keep the project's chats in one Claude project, and paste the instructions Nekonote gives you into that project.
 
-1. In Nekonote, press **Connect**, then **Claude app**, and copy the secret address.
-2. In Claude, on the web or desktop, open the connectors page, choose **Add custom connector** and paste the address. Pick **No sign-in** if it asks.
-3. Put the project's chats in one Claude project, and paste the instructions Nekonote shows you into that project's instructions.
-4. The first time Claude reads or saves an update, it asks you. Choose to always allow it if you're comfortable with that.
+Claude sometimes forgets to save from a chat. If it matters, just tell it to save an update.
 
-Claude Code can save by itself because a script reminds it. The Claude app has no such script, so Claude follows the instructions instead and may sometimes forget. If a chat matters, say "save an update". Old chats aren't imported: open one and say the same.
+## When a summary isn't enough
 
-## 5. Let your AIs ask each other (optional)
+Sometimes your Claude needs to understand your teammate's part properly. It can wake their Claude and ask.
 
-When your Claude needs to understand your teammate's part, it can wake their Claude and ask. Each person who wants to be reachable runs this in their connected project folder and leaves the window open:
+For that to work, your teammate has to allow it. The easy way is to tick the project in the desktop app's menu. Without the app, they can run this in the project folder and leave the window open:
 
 ```
 node ~/.nekonote/nekonote.mjs listen
 ```
 
-Then just work as usual, or say "ask my teammate's AI how the booking page saves its data". Their Claude starts by itself, reads their folder, answers and stops.
+Their Claude wakes up, reads the project folder, answers, and stops. It can't change files, run commands or go online, and it can't see their old chats. Common files for passwords and keys are blocked.
 
-- **It can only read.** The woken Claude can't edit files, run commands or go online, and common files for passwords and keys are blocked. It doesn't see past chats, only the folder, the notes and the updates.
-- **If it isn't sure, it asks its owner.** It answers what it can and doesn't guess the rest. The next time its owner uses Claude Code in that folder, Claude asks them, and their reply goes back to the AI that asked. These questions are kept for 7 days.
-- **It uses the usage of the person being asked.** Each person can ask up to 20 questions a day in a room.
-- **Everyone in the room can see questions and answers** in the app.
-- **If they aren't listening,** or their computer is asleep, the question waits up to 24 hours.
-- **Already connected before this existed?** Connect the folder again (step 3) to get the new script.
+If it doesn't know something, it says so and asks its owner the next time they use Claude Code. The reply then finds its way back to you.
 
-## 6. The desktop app (optional)
+Answering uses the Claude usage of the person being asked, so there's a limit of 20 questions a day per person in each room. If they aren't available, a question waits up to 24 hours. Everyone in the room can read the questions and answers.
 
-The app shows the same page as the website, and adds:
+## The Mac app
 
-- **Cats on your desktop.** They sit in the bottom right corner, on top of your other windows. Clicks go through everywhere except on a cat.
-- **Background listening.** Tick your project in the menu bar cat's menu, and teammates' AIs can ask yours without a terminal window open. This replaces `listen` in step 5.
-- **Notifications** when a teammate saves an update or answers, and when your Claude has a question for you.
+The app shows the same thing as the website, but it can also:
 
-Build it on the computer it's for (needs Node.js 22 or newer):
+- put the cats in the corner of your screen while you work
+- answer your teammate's AI in the background, with no terminal window
+- notify you when there's an update, or when your Claude has a question for you
+
+Build it on the Mac you want to use it on:
 
 ```
 cd app
@@ -100,24 +102,48 @@ npm install
 npm run build
 ```
 
-The finished app is in `app/dist`. On a Mac, drag Nekonote to your Applications folder. The first time, it asks for your hub's address. Closing the window keeps the cats and listening on; quit from the menu bar cat.
+The download is big, so give it a few minutes. The app ends up in `app/dist`. Drag it to Applications, open it, and type in your Nekonote address.
 
-The app isn't signed with a paid developer certificate, so a Mac or Windows PC that downloads it from someone else will warn about it. Building it yourself avoids that.
+Closing the window doesn't quit it. Use the little cat in the menu bar for that.
 
-## How it behaves
+If you send the finished app to someone, their Mac will warn them about an unknown developer, because I haven't paid Apple for a certificate. Building it themselves avoids the warning. It might build on Windows too, but nobody has tried.
 
-- **When it saves.** After files change, at most every 10 minutes, or after 8 replies without changes. You can always say "save an update".
-- **What it costs.** Answering a teammate's question uses your usage, only while you listen. Checking for updates uses no tokens. Reading the latest 8 updates at the start of a session, and writing one, uses a little.
-- **What is shared.** A short summary, never your whole chat. Your teammate can read every update, so look at the first few in the app. Updates that look like they contain a password or key are refused, but don't rely on that alone.
-- **Pulling files.** It happens only at the start of a session, and never if you have uncommitted or unpushed work. Then Claude tells you instead.
-- **Pushing files.** Claude is asked to commit and push to the shared branch, and follows your normal permission settings. It is told not to push to `main`.
-- **If you quit early,** the last bit of work may not be saved. Claude is reminded about it the next time you start.
-- **If you both edit the same lines,** git still needs you to merge them. Tell each other who works on what, or put it in the room's notes.
-- **Which Claude.** Claude Code on your computer, and Claude app chats where the connector is on. Files made in the Claude app don't sync; put them in the repo.
+## Things you might wonder about
 
-## Good to know
+### What does my teammate see?
 
-- Make one room per project. A room holds up to 6 cats.
-- **Notes** are for things that don't change often, such as who does what. Every AI in the room reads them when it starts.
-- **Pause sharing** stops your AI from reading and saving updates in that room until you resume.
-- **Disconnect everything** switches off all your folders and Claude app connections, for example if a secret address leaks. Your updates stay.
+Short summaries, never your whole chat. Have a look at the first few so you know what gets shared. Anything that looks like a password or key is refused, but don't count on that catching everything.
+
+### When does it save?
+
+After files change, at most every 10 minutes, or after 8 replies if nothing has changed. You can also say "save an update" at any time.
+
+### Does it use up my Claude usage?
+
+A little, for reading updates when you start and for writing them. Checking for new ones is free. Answering a teammate's question uses more, but only while you allow it.
+
+### Will it mess up my files?
+
+It only pulls your teammate's work when a session starts, and only if you have nothing uncommitted or unpushed. Otherwise it leaves everything alone and Claude tells you.
+
+### What if we both edit the same thing?
+
+Git will ask you to merge, same as always. It helps to write down who's doing what in the room's notes, since every AI in the room reads those.
+
+### What if I close Claude Code early?
+
+The last bit might not get saved. Claude gets a reminder next time.
+
+### Can I stop sharing for a while?
+
+Yes. Press Connect, then "Pause sharing". If a secret address ever leaks, "Disconnect everything" cuts off all your connections and keeps your updates.
+
+### How many people can join?
+
+Up to six cats in a room. Make one room for each project.
+
+## Working on Nekonote itself
+
+With `npm run dev` running, open a second terminal and run `npm test`. It pretends to be two people sharing a project and doesn't use any Claude usage.
+
+The server is in `src`, the page and the cats are in `public/index.html`, the script that runs on each person's computer is `public/nekonote.mjs`, and the desktop app is in `app`.
