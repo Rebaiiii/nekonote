@@ -106,7 +106,7 @@ The download is big, so give it a few minutes. The app ends up in `app/dist`. Dr
 
 Closing the window doesn't quit it. Use the little cat in the menu bar for that.
 
-If you send the finished app to someone, their Mac will warn them about an unknown developer, because I haven't paid Apple for a certificate. Building it themselves avoids the warning. It might build on Windows too, but nobody has tried.
+If you send the finished app to someone, their Mac will warn them about an unknown developer. Building it themselves avoids the warning. It might build on Windows too, but nobody has tried.
 
 ## Things you might wonder about
 
