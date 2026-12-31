@@ -37,7 +37,7 @@ npm run deploy
 npx wrangler secret put SETUP_KEY
 ```
 
-The last command asks for a setup key. Make up something long and random, and keep it to yourself.
+The last command asks for a setup key. Make up something random with at least 16 characters, and keep it to yourself.
 
 Cloudflare gives you an address like `https://nekonote.YOURNAME.workers.dev`. Open it, sign up with your setup key, and make a room for your project. Then press Connect, choose "Invite a teammate", and send them the code. They sign up at the same address.
 
@@ -140,10 +140,14 @@ Yes. Press Connect, then "Pause sharing". If a secret address ever leaks, "Disco
 
 ### How many people can join?
 
-Up to six cats in a room. Make one room for each project.
+Up to six cats in a room. Make one room for each project. An invite code works for 7 days.
+
+### Can I remove someone?
+
+Whoever made the room can. Press Connect, then "People and invites". The invite code changes at the same time, so they can't come back with the old one.
 
 ## Working on Nekonote itself
 
 With `npm run dev` running, open a second terminal and run `npm test`. It pretends to be two people sharing a project and doesn't use any Claude usage.
 
-The server is in `src`, the page and the cats are in `public/index.html`, the script that runs on each person's computer is `public/nekonote.mjs`, and the desktop app is in `app`.
+The server is in `src`, the page and the cats are in `public/index.html` and `public/app.js`, the script that runs on each person's computer is `public/nekonote.mjs`, and the desktop app is in `app`.

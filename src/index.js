@@ -18,9 +18,20 @@ const KEEP_OWNER_ASK = 7 * 24 * 60 * MIN; // how long an owner is still asked
 const ANSWER_WITHIN = 10 * MIN; // a woken AI that takes longer has probably crashed
 const LISTENING_FOR = 2.5 * MIN; // listeners ping every minute
 const MAX_NOTES = 1500;
+const INVITE_FOR = 7 * 24 * 60 * MIN;
+const WRONG_CODES = 30; // wrong codes allowed from one address in 15 minutes
+const MAX_BODY = 64_000;
 const CATS = ["orange", "black", "white", "grey", "calico", "tuxedo"];
 // Things that look like passwords or keys never belong in something shared.
-const SECRET = /-----BEGIN [A-Z ]*PRIVATE KEY|\b(sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|AKIA[A-Z0-9]{16}|AIza[\w-]{30,}|xox[abpr]-[\w-]{10,}|(human|agent)_[0-9a-f]{40,})/;
+const SECRETS = [
+  /-----BEGIN [A-Z ]*PRIVATE KEY/,
+  /\b(sk-[\w-]{16,}|[sr]k_(live|test)_\w{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|glpat-[\w-]{20,}|npm_\w{30,}|AKIA[A-Z0-9]{16}|AIza[\w-]{30,}|xox[abpr]-[\w-]{10,}|(human|agent|join)_[0-9a-f]{18,})/,
+  /\beyJ[\w-]{8,}\.eyJ[\w-]{8,}/, // sign-in tokens
+  /hooks\.slack\.com\/services\/\w/,
+  /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s:/@]+:[^\s@/]{3,}@/i, // an address with a password in it
+  // "password: something1", but not "password: required" or "api_key = process.env.KEY1"
+  /(password|passwd|pwd|passphrase|secret|api[_-]?key|access[_-]?key|private[_-]?key|[_-]token|パスワード|暗証番号)[\w-]*["'`]?\s*(is|[:=：は])\s*["'`]?(?!process\.|import\.|env[.(]|\$|<)(?=[^\s"'`]*\d)[^\s"'`]{6,}/i,
+];
 
 class Oops extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -35,9 +46,12 @@ const clean = (v, max, label) => {
   if (s.length > max) throw new Oops(`${label} is too long (${s.length} characters, limit ${max}). Shorten it.`);
   return s;
 };
-const noSecrets = (s) => { if (SECRET.test(s)) throw new Oops("Not saved: this looks like it contains a password or key. Remove it and try again."); };
+const noSecrets = (s) => { if (SECRETS.some((x) => x.test(s))) throw new Oops("Not saved: this looks like it contains a password or key. Remove it and try again."); };
+
+const local = (url) => ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 
 export class Hub extends DurableObject {
+  wrong = new Map(); // wrong codes per address
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
@@ -54,6 +68,8 @@ export class Hub extends DurableObject {
       CREATE INDEX IF NOT EXISTS questions_room ON questions(room, id);
       CREATE INDEX IF NOT EXISTS updates_room ON updates(room, id);
     `);
+    // Added later, so hubs that already exist get it too
+    if (!this.one("SELECT 1 FROM pragma_table_info('rooms') WHERE name='invite_until'")) this.sql.exec("ALTER TABLE rooms ADD COLUMN invite_until INTEGER DEFAULT 0");
   }
 
   all(q, ...args) { return this.sql.exec(q, ...args).toArray(); }
@@ -64,11 +80,24 @@ export class Hub extends DurableObject {
   async fetch(req) {
     const url = new URL(req.url);
     try {
+      if (Number(req.headers.get("content-length")) > MAX_BODY) throw new Oops("That's too much at once.", 413);
       return await (url.pathname.startsWith("/mcp") ? this.mcp(req, url) : this.api(req, url));
     } catch (e) {
       if (e instanceof Oops) return json({ error: e.message }, e.status);
       console.error(e);
       return json({ error: "The hub hit an unexpected error." }, 500);
+    }
+  }
+
+  // Codes can be guessed, so each address gets only so many wrong ones.
+  async guarded(req, check) {
+    const ip = req.headers.get("CF-Connecting-IP") || "", from = ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip, now = Date.now();
+    let w = this.wrong.get(from);
+    if (!w || now > w.until) w = { n: 0, until: now + 15 * MIN };
+    if (w.n >= WRONG_CODES) throw new Oops("Too many wrong codes. Try again in 15 minutes.", 429);
+    try { return await check(); } catch (e) {
+      if (e.status === 403) { w.n++; if (this.wrong.size > 5000) this.wrong.clear(); this.wrong.set(from, w); }
+      throw e;
     }
   }
 
@@ -93,8 +122,8 @@ export class Hub extends DurableObject {
     const post = req.method === "POST";
     const body = post ? await req.json().catch(() => { throw new Oops("Send valid JSON."); }) : {};
 
-    if (area === "signup" && post) return json(await this.signup(body));
-    if (area === "connect" && post) return json(await this.connect(body.code));
+    if (area === "signup" && post) return json(await this.guarded(req, () => this.signup(body, local(url))));
+    if (area === "connect" && post) return json(await this.guarded(req, () => this.connect(body.code)));
     if (area === "sync" && post) return json(this.sync(await this.personByKey(key, "agent"), body));
 
     if (area === "take" && post) return json(this.takeQuestion(await this.personByKey(key, "agent"), body));
@@ -113,7 +142,7 @@ export class Hub extends DurableObject {
       for (const ws of this.ctx.getWebSockets()) if (ws.deserializeAttachment()?.listener === me.id) try { ws.close(4001, "Disconnected"); } catch {}
       return json({ ok: true });
     }
-    if (area === "join" && post) return json(this.joinRoom(me, body.invite));
+    if (area === "join" && post) return json(await this.guarded(req, () => this.joinRoom(me, body.invite)));
     if (area === "rooms" && post && !id) return json(this.createRoom(me, body));
     if (area === "rooms" && id) {
       const m = this.member(id, me.id);
@@ -127,6 +156,8 @@ export class Hub extends DurableObject {
         }
         return json({ ok: true });
       }
+      if (action === "invite") return json(this.invite(m, !!body.fresh));
+      if (action === "remove") return json(this.removeMember(m, Number(body.person)));
       if (action === "connect") {
         const code = newKey("", 8);
         this.sql.exec("DELETE FROM codes WHERE until<?", Date.now());
@@ -139,14 +170,15 @@ export class Hub extends DurableObject {
 
   // ---------- people and rooms ----------
 
-  async signup(b) {
+  async signup(b, onOwnComputer) {
     const name = clean(b.name, 30, "Your name"), agent = clean(b.agent, 30, "Cat's name");
     const critter = CATS.includes(b.critter) ? b.critter : "orange";
     const code = typeof b.code === "string" ? b.code.trim() : "";
     const setup = this.env.SETUP_KEY && code && (await hash(code)) === (await hash(this.env.SETUP_KEY));
+    if (setup && code.length < 16 && !onOwnComputer) throw new Oops("This hub's setup key is too short to be safe online. Set a longer one, at least 16 characters: npx wrangler secret put SETUP_KEY", 403);
     const humanKey = newKey("human_"), h = await hash(humanKey);
-    const room = code && this.one("SELECT * FROM rooms WHERE invite=?", code);
-    if (!room && !setup) throw new Oops("That code isn't valid. Use an invite code, or the setup key if you run this hub.", 403);
+    const room = code && this.one("SELECT * FROM rooms WHERE invite=? AND invite_until>?", code, Date.now());
+    if (!room && !setup) throw new Oops("That code isn't valid or has run out. Use an invite code, or the setup key if you run this hub.", 403);
     if (this.one("SELECT 1 FROM people WHERE lower(agent)=lower(?)", agent)) throw new Oops("That cat's name is taken. Pick another.");
     const p = this.one("INSERT INTO people(name,agent,critter,human_hash) VALUES(?,?,?,?) RETURNING *", name, agent, critter, h);
     if (room) this.addMember(room.id, p.id);
@@ -165,14 +197,14 @@ export class Hub extends DurableObject {
     const base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "room";
     let id = base;
     for (let n = 2; this.one("SELECT 1 FROM rooms WHERE id=?", id); n++) id = `${base}-${n}`;
-    this.sql.exec("INSERT INTO rooms(id,name,invite) VALUES(?,?,?)", id, name, newKey("join_", 9));
+    this.sql.exec("INSERT INTO rooms(id,name,invite,invite_until) VALUES(?,?,?,?)", id, name, newKey("join_", 9), Date.now() + INVITE_FOR);
     this.addMember(id, p.id);
     return { id };
   }
 
   joinRoom(p, invite) {
-    const room = this.one("SELECT * FROM rooms WHERE invite=?", String(invite || "").trim());
-    if (!room) throw new Oops("That invite code isn't valid.", 403);
+    const room = this.one("SELECT * FROM rooms WHERE invite=? AND invite_until>?", String(invite || "").trim(), Date.now());
+    if (!room) throw new Oops("That invite code isn't valid or has run out.", 403);
     this.addMember(room.id, p.id);
     return { id: room.id };
   }
@@ -182,6 +214,38 @@ export class Hub extends DurableObject {
     if (this.one("SELECT count(*) n FROM members WHERE room=?", room).n >= 6) throw new Oops("This room is full (6 cats).");
     this.sql.exec("INSERT INTO members(room,person) VALUES(?,?)", room, person);
     this.event(room, "joined", person);
+  }
+
+  // Whoever has been in the room longest looks after it. That's the person who made it, until they leave.
+  owner(room) { return this.one("SELECT person FROM members WHERE room=? ORDER BY rowid LIMIT 1", room)?.person; }
+
+  // A working invite code. A fresh one makes the old one useless.
+  invite(m, fresh) {
+    if (fresh && this.owner(m.room) !== m.person) throw new Oops("Only the person who looks after this room can replace the invite code.", 403);
+    const r = this.one("SELECT invite, invite_until FROM rooms WHERE id=?", m.room);
+    if (!fresh && r.invite_until > Date.now()) return { invite: r.invite };
+    const code = newKey("join_", 9);
+    this.sql.exec("UPDATE rooms SET invite=?, invite_until=? WHERE id=?", code, Date.now() + INVITE_FOR, m.room);
+    this.changed(m.room);
+    return { invite: code };
+  }
+
+  removeMember(m, person) {
+    const self = person === m.person;
+    if (!self && this.owner(m.room) !== m.person) throw new Oops("Only the person who looks after this room can remove someone.", 403);
+    this.member(m.room, person);
+    if (this.one("SELECT count(*) n FROM members WHERE room=?", m.room).n < 2) throw new Oops("You're the only one in this room.");
+    this.sql.exec("DELETE FROM members WHERE room=? AND person=?", m.room, person);
+    this.sql.exec("DELETE FROM codes WHERE room=? AND person=?", m.room, person);
+    this.sql.exec("UPDATE questions SET status='failed', answer='They left the room.' WHERE room=? AND (asker=? OR target=?) AND status IN ('waiting','running')", m.room, person, person);
+    this.sql.exec("DELETE FROM owner_asks WHERE room=? AND (asker=? OR owner=?) AND reply=''", m.room, person, person);
+    this.sql.exec("UPDATE rooms SET invite=?, invite_until=0 WHERE id=?", newKey("join_", 9), m.room); // they may know the old code
+    this.event(m.room, "left", person);
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment();
+      if (a?.listener === person && a.listenRoom === m.room || a?.person === person && a.room === m.room) try { ws.close(4001, "Removed"); } catch {}
+    }
+    return { ok: true };
   }
 
   member(room, person) {
@@ -194,7 +258,7 @@ export class Hub extends DurableObject {
   state(room, me) {
     const now = Date.now();
     return {
-      room: this.one("SELECT id, name, notes, invite FROM rooms WHERE id=?", room), me: me.id,
+      room: { ...this.one("SELECT id, name, notes, invite FROM rooms WHERE id=?", room), owner: this.owner(room) }, me: me.id,
       members: this.all("SELECT m.*, p.name, p.agent, p.critter FROM members m JOIN people p ON p.id=m.person WHERE m.room=? ORDER BY m.rowid", room)
         .map((m) => ({ id: m.person, name: m.name, agent: m.agent, critter: m.critter, paused: !!m.paused, awake: now - m.last_seen < AWAKE_FOR, busy: m.busy_until > now, listening: this.listeners(room, m.person).length > 0 })),
       updates: this.updates(room, "1", [], 40),
@@ -386,8 +450,9 @@ export class Hub extends DurableObject {
         ws.send("ready");
         return this.changed(room);
       }
-      this.member(room, (await this.personByKey(key, "human")).id);
-      ws.serializeAttachment({ room });
+      const p = await this.personByKey(key, "human");
+      this.member(room, p.id);
+      ws.serializeAttachment({ room, person: p.id });
       ws.send("ready");
     } catch { ws.close(4001, "Not allowed"); }
   }

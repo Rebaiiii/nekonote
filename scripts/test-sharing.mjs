@@ -201,6 +201,25 @@ await api(`rooms/${room}/notes`, a.humanKey, { notes: "Prices in yen" });
 assert.match(B.hook("start", { session_id: "s3" }), /Prices in yen/);
 ok("pausing stops sharing, and room notes reach every AI");
 
+// Invites and removing people
+const invited = (await api(`rooms/${room}/invite`, b.humanKey, {})).invite;
+assert.equal((await api(`rooms/${room}/invite`, b.humanKey, { fresh: true })).status, 403, "only the owner replaces the code");
+const fresh = (await api(`rooms/${room}/invite`, a.humanKey, { fresh: true })).invite;
+assert.notEqual(fresh, invited);
+assert.equal((await api("join", c.humanKey, { invite: invited })).status, 403, "a replaced code stops working");
+assert.equal((await api("join", c.humanKey, { invite: fresh })).status, 200);
+assert.equal((await api(`rooms/${room}/remove`, c.humanKey, { person: a.id })).status, 403, "only the owner removes people");
+assert.equal((await api(`rooms/${room}/remove`, a.humanKey, { person: c.id })).status, 200);
+assert.equal((await api(`rooms/${room}`, c.humanKey)).status, 404);
+assert.equal((await api("join", c.humanKey, { invite: fresh })).status, 403, "a removed person can't come back with the old code");
+ok("the owner can replace the invite code and remove someone");
+
+for (const did of ["password: hunter2secret", "AWS_SECRET=wJalrXUtnFEMI7K", "Use sk_live_" + "4".repeat(20), "postgres://me:pa55word@db.example.com/x", "パスワードは neko2525 です"]) assert.match((await save(A.key, { room, did })).content[0].text, /password or key/, did);
+for (const did of ["The password field is required now.", "password: at least 8 characters", "Read api_key from process.env.API_KEY1", "The secret is keeping it short. See https://example.com:8080/a@b"]) assert.ok(!(await save(A.key, { room, did })).isError, did);
+const plain = spawnSync("node", [path.join(A.env.NEKONOTE_HOME, "nekonote.mjs"), "setup", "http://example.com", "x"], { cwd: A.dir, env: A.env, encoding: "utf8" });
+assert.equal(plain.status, 1); assert.match(plain.stderr, /isn't encrypted/);
+ok("more kinds of passwords are refused, and so is an unencrypted address");
+
 await api("disconnect", b.humanKey, {});
 assert.match(B.hook("start", { session_id: "s4" }), /connection was removed/);
 ok("disconnecting everything works");

@@ -70,6 +70,8 @@ function claude(dir, args) {
 
 async function setup(address, code) {
   if (!address || !code) throw new Error("Copy the whole command from the app: Connect, then Claude Code.");
+  const to = new URL(address);
+  if (to.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(to.hostname)) throw new Error("That address isn't encrypted, so your key could be read on the way. Use the one that starts with https://");
   const dir = root(process.cwd());
   if (dir === fs.realpathSync(os.homedir())) throw new Error("You're in your home folder. Go into your project's folder first, then run this again.");
   const file = hooksFile(dir);
@@ -240,7 +242,7 @@ async function hook(event) {
     let r;
     try { r = await sync(8000); } catch (e) {
       write(file, s);
-      console.log(e.status === 401 ? "Nekonote: this folder's connection was removed. Tell your owner to connect it again from the app." : "Nekonote: the hub can't be reached, so teammates' updates are missing. Mention this to your owner.");
+      console.log(e.status === 401 ? "Nekonote: this folder's connection was removed. Tell your owner to connect it again from the app." : e.status === 404 ? "Nekonote: your owner is no longer in this folder's room, so nothing is shared. Mention this to your owner." : "Nekonote: the hub can't be reached, so teammates' updates are missing. Mention this to your owner.");
       return;
     }
     Object.assign(s, { after: r.lastId, mine: r.mineAt });
