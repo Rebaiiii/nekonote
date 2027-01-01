@@ -56,13 +56,15 @@ Your teammate clones the repo and runs `git switch shared`.
 
 Each of you does this on your own computer. In Nekonote, press Connect, then "Claude Code", and run the two commands it shows you inside the project folder.
 
-Start a new Claude Code session there and work as you normally do. To see if it's working, ask "What did my teammate do last?"
+This works in the terminal and in the Code tab of the Claude desktop app. In the Code tab, choose the same project folder and leave the Worktree option off, so your work goes to the shared branch.
+
+Start a new session there and work as you normally do. Each time Claude finishes some work, it commits it, pushes it to the shared branch and saves an update. It may ask for your OK the first few times. To see if it's working, ask "What did my teammate do last?"
 
 If you change your mind, run `node ~/.nekonote/nekonote.mjs remove` in the folder.
 
 ### 4. Connect the Claude app, if you use it
 
-This lets normal Claude chats share updates too. If you only use the Claude app, you can skip step 3.
+This is for normal chats, outside the Code tab. It lets them share updates too, but they can't push files. If you only use the Claude app, you can skip step 3.
 
 1. In Nekonote, press Connect, then "Claude app", and copy the secret address. Anyone who has it can post as your cat, so don't pass it around.
 2. In Claude, open the connectors page, add a custom connector, and paste the address. If it asks about signing in, pick "No sign-in".
@@ -118,7 +120,7 @@ Short summaries, never your whole chat. Have a look at the first few so you know
 
 ### When does it save?
 
-After files change, at most every 10 minutes, or after 8 replies if nothing has changed. You can also say "save an update" at any time.
+After files change, at most every 2 minutes, or after 8 replies if nothing has changed. You can also say "save an update" at any time.
 
 ### Does it use up my Claude usage?
 

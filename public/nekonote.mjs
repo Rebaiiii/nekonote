@@ -20,7 +20,7 @@ const SCRIPT = path.join(HOME, "nekonote.mjs");
 const EVENTS = { SessionStart: ["start", 40], UserPromptSubmit: ["prompt", 10], Stop: ["stop", 10], SessionEnd: ["end", 2] };
 // Saving and reading updates shouldn't need a click every time. Everything else still asks.
 const ALLOW = ["mcp__nekonote__save_update", "mcp__nekonote__check_in", "mcp__nekonote__ask_teammate", "mcp__nekonote__get_answer"];
-const ASK_EVERY = 10 * 60_000; // ask Claude to save at most this often while files keep changing
+const ASK_EVERY = 2 * 60_000; // ask Claude to save at most this often while files keep changing
 const ASK_TURNS = 8; // or after this many replies without any file changes
 
 const read = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
@@ -33,6 +33,11 @@ const git = (dir, args, timeout = 4000) => {
   return r.status === 0 ? r.stdout.trim() : null;
 };
 const root = (dir) => fs.realpathSync(git(dir, ["rev-parse", "--show-toplevel"]) || dir);
+// A session can run in its own copy of the project (a git worktree). That counts as the connected folder too.
+const connection = (dir) => {
+  const config = read(CONFIG, {}), common = config[dir] ? null : git(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  return config[dir] || (common && path.basename(common) === ".git" ? config[fs.realpathSync(path.dirname(common))] : undefined);
+};
 const branch = (dir) => git(dir, ["symbolic-ref", "--short", "HEAD"]);
 // A short code that changes whenever the project's files or commits change.
 const print = (dir) => {
@@ -227,7 +232,7 @@ async function hook(event) {
   let raw = "";
   for await (const chunk of process.stdin) raw += chunk;
   const input = JSON.parse(raw || "{}");
-  const dir = root(input.cwd || process.cwd()), me = read(CONFIG, {})[dir];
+  const dir = root(input.cwd || process.cwd()), me = connection(dir);
   if (!me) return;
   const file = sessionFile(input.session_id), projectFile = path.join(HOME, "projects", createHash("sha256").update(dir).digest("hex").slice(0, 16) + ".json");
   const s = read(file, { after: 0, mine: 0, asked: 0, turns: 0, print: null });
@@ -255,7 +260,7 @@ async function hook(event) {
     if (r.answers?.length) out.push(`Answers to questions you asked:\n${answered(r)}`);
     if (r.ownerAsks?.length) out.push(forOwner(r));
     if (pulled) out.push(pulled);
-    if (unsaved && unsaved !== before) out.push("This folder changed after the last saved update. If that work matters to teammates, call save_update for it.");
+    if (unsaved && unsaved !== before) out.push("This folder changed after the last saved update. Tell your owner. If it's finished work, commit and push it as usual, and call save_update for it.");
     console.log(out.join("\n\n"));
     return;
   }

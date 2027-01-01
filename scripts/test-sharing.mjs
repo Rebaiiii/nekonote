@@ -69,6 +69,14 @@ await save(B.key, { room, did: "The booking page works." });
 assert.match(A.hook("prompt"), /booking page works/); assert.equal(A.hook("prompt"), "");
 ok("it works the other way too, and during an open session, without repeats");
 
+// A session in its own copy of the project still counts as the same project.
+const copy = path.join(A.dir, ".claude", "worktrees", "one");
+sh(A.dir, "git", "worktree", "add", "-q", copy, "-b", "claude/one");
+assert.match(A.hook("start", { session_id: "w1", cwd: copy }), /booking page works/);
+A.hook("end", { session_id: "w1", cwd: copy });
+sh(A.dir, "git", "worktree", "remove", "--force", copy);
+ok("it also works when a session runs in its own copy of the project");
+
 // The Claude app connects with a secret address instead of a script.
 const { agentKey: appKey } = await api("app-key", a.humanKey, {});
 const app = async (name, args) => (await (await fetch(`${HUB}/mcp/${appKey}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) })).json()).result;
