@@ -80,6 +80,19 @@ assert.match(A.hook("stop"), /block/, "a chat update must not hide unsaved file 
 sh(A.dir, "git", "checkout", "-q", "menu.txt");
 ok("a Claude app chat reads and saves updates in the same notebook");
 
+// Two people who only use the Claude app can still ask each other.
+const { agentKey: bKey } = await api("app-key", b.humanKey, {});
+const bApp = async (name, args) => (await (await fetch(`${HUB}/mcp/${bKey}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) })).json()).result.content[0].text;
+const waiting = (await app("ask_teammate", { question: "Which days is the cafe closed?" })).content[0].text, qid = Number(waiting.match(/Question (\d+)/)[1]);
+assert.match(await bApp("check_in", {}), /waiting for you[^]*Which days is the cafe closed/);
+assert.match((await app("answer_question", { id: qid, answer: "fake" })).content[0].text, /no question with that number/, "only the person asked can answer");
+assert.match(await bApp("answer_question", { id: qid, answer: "Closed on Tuesdays." }), /Sent/);
+assert.match(await bApp("answer_question", { id: qid, answer: "Again" }), /no question with that number/);
+assert.doesNotMatch(await bApp("check_in", {}), /waiting for you/);
+assert.match((await app("check_in", {})).content[0].text, /answered "Which days[^]*Closed on Tuesdays/);
+assert.doesNotMatch((await app("check_in", {})).content[0].text, /Closed on Tuesdays/, "an answer arrives once");
+ok("people who only use the Claude app can ask and answer too");
+
 fs.appendFileSync(path.join(B.dir, "menu.txt"), "b\n"); sh(B.dir, "git", "commit", "-qam", "b"); sh(B.dir, "git", "push", "-q");
 fs.appendFileSync(path.join(A.dir, "menu.txt"), "my unsaved work\n");
 assert.match(A.hook("start", { session_id: "s2" }), /not pulled, because this folder has uncommitted changes/);

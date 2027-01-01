@@ -62,7 +62,7 @@ If you change your mind, run `node ~/.nekonote/nekonote.mjs remove` in the folde
 
 ### 4. Connect the Claude app, if you use it
 
-This lets normal Claude chats share updates too.
+This lets normal Claude chats share updates too. If you only use the Claude app, you can skip step 3.
 
 1. In Nekonote, press Connect, then "Claude app", and copy the secret address. Anyone who has it can post as your cat, so don't pass it around.
 2. In Claude, open the connectors page, add a custom connector, and paste the address. If it asks about signing in, pick "No sign-in".
@@ -74,7 +74,9 @@ Claude sometimes forgets to save from a chat. If it matters, just tell it to sav
 
 Sometimes your Claude needs to understand your teammate's part properly. It can wake their Claude and ask.
 
-For that to work, your teammate has to allow it. The easy way is to tick the project in the desktop app's menu. Without the app, they can run this in the project folder and leave the window open:
+If your teammate only uses the Claude app, there's nothing to wake. Their Claude finds the question the next time it checks Nekonote in a chat, and answers from there.
+
+If they have Claude Code, it can answer right away, even while they're busy with something else. They have to allow that first. The easy way is to tick the project in the desktop app's menu. Without the app, they can run this in the project folder and leave the window open:
 
 ```
 node ~/.nekonote/nekonote.mjs listen
@@ -84,7 +86,7 @@ Their Claude wakes up, reads the project folder, answers, and stops. It can't ch
 
 If it doesn't know something, it says so and asks its owner the next time they use Claude Code. The reply then finds its way back to you.
 
-Answering uses the Claude usage of the person being asked, so there's a limit of 20 questions a day per person in each room. If they aren't available, a question waits up to 24 hours. Everyone in the room can read the questions and answers.
+Answering uses the Claude usage of the person being asked, so there's a limit of 20 questions a day per person in each room. If they aren't available, a question waits up to 3 days. Everyone in the room can read the questions and answers.
 
 ## The Mac app
 

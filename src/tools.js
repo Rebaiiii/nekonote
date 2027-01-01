@@ -7,7 +7,7 @@ const room = { type: "string", description: "Room id. Leave out if you have only
 const tool = (name, description, properties, required) => ({ name, description, inputSchema: { type: "object", properties: { room, ...properties }, required } });
 
 export const TOOLS = [
-  tool("check_in", "Read the latest updates from everyone and the room notes.", {}, []),
+  tool("check_in", "Read the latest updates and room notes, answers to questions you asked, and questions waiting for you.", {}, []),
   tool("save_update", "Tell teammates' agents what you did, so they can continue without asking. Summarise; don't paste chat or code.", {
     did: { type: "string", description: "What changed or was found, with file names. Under 700 characters" },
     why: { type: "string", description: "Decisions and reasons, including ideas that were tried and dropped. Under 400 characters" },
@@ -19,6 +19,10 @@ export const TOOLS = [
     who: { type: "string", description: "Teammate's or their agent's name. Leave out if there is only one teammate" },
   }, ["question"]),
   tool("get_answer", "Wait up to 45 seconds for the answer to a question you asked with ask_teammate.", { id: { type: "integer", description: "Question number" } }, ["id"]),
+  tool("answer_question", "Answer a question from a teammate's agent that check_in shows as waiting. Use what you know from this project and ask your owner about anything you're unsure of. Share only what the question needs, never private chat.", {
+    id: { type: "integer", description: "Question number" },
+    answer: { type: "string", description: "Concrete, with file names where useful. Under 4000 characters" },
+  }, ["id", "answer"]),
   tool("reply_teammate", "Pass your owner's reply to something a teammate's agent needs to know from them. Ask your owner first and send only what they said; never answer for them.", {
     id: { type: "integer", description: "Number of the question for your owner" },
     reply: { type: "string", description: "What your owner said, or that they'd rather not answer. Under 1500 characters" },
